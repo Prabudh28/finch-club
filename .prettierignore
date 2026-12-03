@@ -3,3 +3,6 @@ dist
 coverage
 *.sql
 packages/demo-data/src/items.ts
+site
+test-results
+playwright-report

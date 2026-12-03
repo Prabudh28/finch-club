@@ -20,6 +20,11 @@ do $$ begin
   raise exception 'consent ledger was edited';
 exception when insufficient_privilege then null;
 end $$;
+do $$ begin
+  delete from public.consents;
+  raise exception 'consent ledger rows were deleted directly';
+exception when insufficient_privilege then null;
+end $$;
 
 -- Staff cannot grant consent on a guest's behalf -----------------------------------------------
 set local role authenticated;
