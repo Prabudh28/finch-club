@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { backend } from './backend';
 
-/** Staff sign in with a one-time email code. Access comes from the staff table, not from this screen. */
+/** Staff sign in with the emailed link (or a one-time code where custom SMTP sends one). Access comes from the staff table, not from this screen. */
 export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => backend.onSignedIn(onSignedIn), [onSignedIn]);
   const run = (fn: () => Promise<void>) => (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -43,6 +44,12 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           aria-label="Work email"
         />
         {sent && (
+          <p className="text-sm text-ink-300">
+            Check your email and tap the sign-in link. If the email shows a 6-digit code instead,
+            enter it below.
+          </p>
+        )}
+        {sent && (
           <input
             className={`${input} text-center font-mono tracking-[0.4em]`}
             inputMode="numeric"
@@ -54,7 +61,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           />
         )}
         <button className="w-full rounded-full bg-gold-500 py-3 font-medium text-ink-950">
-          {sent ? 'Sign in' : 'Email me a code'}
+          {sent ? 'Sign in with code' : 'Email me a sign-in link'}
         </button>
         {error && (
           <p role="alert" className="text-sm text-bad">

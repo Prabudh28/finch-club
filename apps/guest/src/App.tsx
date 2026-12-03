@@ -26,6 +26,7 @@ export function App() {
   const [open, setOpen] = useState<MenuDish | null>(null);
   const [bannerOpen, setBannerOpen] = useState(true);
   const [joinOpen, setJoinOpen] = useState(false);
+  const [joinStart, setJoinStart] = useState<'contact' | 'details'>('contact');
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [menuItems, setMenuItems] = useState<MenuDish[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -39,7 +40,14 @@ export function App() {
       .catch(() => setLoadError('The menu could not load. Please ask your server for a menu.'));
     backend
       .getMembership()
-      .then((m) => setIsMember(!!m))
+      .then(async (m) => {
+        setIsMember(!!m);
+        // Back from the emailed sign-in link: verified but not joined yet, so finish joining.
+        if (!m && backend.mode === 'live' && (await backend.isSignedIn())) {
+          setJoinStart('details');
+          setJoinOpen(true);
+        }
+      })
       .catch(() => undefined);
     if (qrSlug) {
       backend.logScan(qrSlug).catch(() => undefined);
@@ -269,7 +277,7 @@ export function App() {
         {open && <DishDetail dish={open} />}
       </Sheet>
       <Sheet open={joinOpen} onClose={() => setJoinOpen(false)} title="Join the Finch Club">
-        {joinOpen && <JoinFlow onJoined={refreshMember} />}
+        {joinOpen && <JoinFlow onJoined={refreshMember} start={joinStart} />}
       </Sheet>
       <Sheet open={rewardsOpen} onClose={() => setRewardsOpen(false)} title="My rewards">
         {rewardsOpen && (

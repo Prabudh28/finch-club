@@ -1,6 +1,6 @@
 import { DEMO_OTP, type Contact, type JoinResult } from '@club/backend';
 import { DEMO_VENUE } from '@club/demo-data';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { backend } from './backend';
 import { RewardPass } from './RewardPass';
 import { ghostBtn, inputCls, primaryBtn } from './Sheet';
@@ -23,8 +23,15 @@ const toE164 = (raw: string) => {
  * Join in about 20 seconds: verify a phone or email with a one-time code, then a first name and two
  * separate, unticked consent boxes. The welcome reward does not depend on either box.
  */
-export function JoinFlow({ onJoined }: { onJoined: () => void }) {
-  const [step, setStep] = useState<Step>('contact');
+export function JoinFlow({
+  onJoined,
+  start = 'contact',
+}: {
+  onJoined: () => void;
+  /** 'details' when the guest arrives back from the emailed sign-in link already verified. */
+  start?: Step;
+}) {
+  const [step, setStep] = useState<Step>(start);
   const [via, setVia] = useState<'email' | 'phone'>('email');
   const [value, setValue] = useState('');
   const [otp, setOtp] = useState('');
@@ -38,6 +45,10 @@ export function JoinFlow({ onJoined }: { onJoined: () => void }) {
 
   const contact: Contact =
     via === 'email' ? { email: value.trim().toLowerCase() } : { phone: toE164(value) };
+  // Tapping the emailed link in another tab signs this one in too: move straight on to the details.
+  useEffect(() => backend.onSignedIn(() => setStep((s) => (s === 'code' ? 'details' : s))), []);
+  const viaLink = backend.mode === 'live' && 'email' in contact;
+
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError('');
@@ -131,11 +142,18 @@ export function JoinFlow({ onJoined }: { onJoined: () => void }) {
       {step === 'code' && (
         <form onSubmit={submitCode} className="space-y-4">
           <p className="text-ink-300">
-            We sent a 6-digit code to {'email' in contact ? contact.email : contact.phone}.
+            {viaLink ? (
+              <>
+                We emailed a sign-in link to {contact.email}. Tap it to carry on. If the email shows
+                a 6-digit code instead, enter it here.
+              </>
+            ) : (
+              <>We sent a 6-digit code to {'email' in contact ? contact.email : contact.phone}.</>
+            )}
           </p>
           <input
             required
-            autoFocus
+            autoFocus={!viaLink}
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="\d{6}"

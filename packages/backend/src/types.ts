@@ -76,6 +76,8 @@ export interface Backend {
   sendCode(contact: Contact): Promise<void>;
   verifyCode(contact: Contact, token: string): Promise<void>;
   isSignedIn(): Promise<boolean>;
+  /** Calls back when a sign-in completes elsewhere, e.g. the guest tapped the emailed link in another tab. */
+  onSignedIn(cb: () => void): () => void;
   signOut(): Promise<void>;
   join(input: JoinInput): Promise<JoinResult>;
   getMembership(): Promise<Membership | null>;
