@@ -53,3 +53,23 @@ test('table QR sheet links each card to its table', async ({ page }) => {
   await expect(page.getByRole('img', { name: 'QR code for table T12' })).toBeVisible();
   await expect(page.getByText('Table 24')).toBeVisible();
 });
+
+test('journeys queue messages through the guard rails, and a toggle turns one off', async ({
+  page,
+}) => {
+  await page.goto('/admin/');
+  await page.getByLabel('Screen').selectOption('journeys');
+  await expect(page.getByText('7 days before their birthday')).toBeVisible();
+  await page.getByRole('button', { name: 'Run now' }).click();
+  await expect(page.getByRole('status')).toContainText('held back by the guard rails');
+  await expect(page.getByText(/Happy almost-birthday, Ann\./)).toBeVisible();
+  await expect(page.getByText(/Held back: No marketing consent/)).toBeVisible();
+
+  const winBack = page.getByRole('switch', { name: 'Win-back on' });
+  await winBack.click();
+  await expect(winBack).toHaveAttribute('aria-checked', 'false');
+
+  // A reward link in a message opens the guest's rewards.
+  await page.goto('/guest/?r=1');
+  await expect(page.getByRole('dialog', { name: 'My rewards' })).toBeVisible();
+});

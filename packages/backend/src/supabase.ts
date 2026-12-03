@@ -5,6 +5,7 @@ import type {
   Backend,
   Contact,
   JoinInput,
+  JourneyOverview,
   JoinResult,
   Membership,
   RedeemResult,
@@ -289,6 +290,70 @@ export class SupabaseBackend implements Backend {
       offer: r.offer,
       pointsAdded: r.points_added,
       ageCheckRequired: r.age_check_required,
+    };
+  }
+
+  async getJourneys(venueId: string): Promise<JourneyOverview> {
+    const o = must(await this.db.rpc('journey_overview', { p_venue: venueId })) as {
+      sending_enabled: boolean;
+      rules: Array<{
+        id: string;
+        name: string;
+        trigger: string;
+        timing: Record<string, unknown>;
+        channel: 'sms' | 'email' | null;
+        priority: number;
+        active: boolean;
+        queued_7d: number;
+        suppressed_7d: number;
+      }>;
+      messages: Array<{
+        id: string;
+        guest: string;
+        rule: string | null;
+        channel: 'sms' | 'email';
+        status: JourneyOverview['messages'][number]['status'];
+        reason: string | null;
+        body: string;
+        scheduled_for: string;
+        created_at: string;
+      }>;
+    };
+    return {
+      sendingEnabled: o.sending_enabled,
+      rules: o.rules.map((r) => ({
+        id: r.id,
+        name: r.name,
+        trigger: r.trigger,
+        timing: r.timing,
+        channel: r.channel,
+        priority: r.priority,
+        active: r.active,
+        queued7d: r.queued_7d,
+        suppressed7d: r.suppressed_7d,
+      })),
+      messages: o.messages.map((m) => ({
+        id: m.id,
+        guest: m.guest,
+        rule: m.rule,
+        channel: m.channel,
+        status: m.status,
+        reason: m.reason,
+        body: m.body,
+        scheduledFor: m.scheduled_for,
+        createdAt: m.created_at,
+      })),
+    };
+  }
+
+  async setJourneyActive(ruleId: string, active: boolean) {
+    must(await this.db.from('journey_rules').update({ active }).eq('id', ruleId));
+  }
+
+  async runJourneysNow(venueId: string) {
+    return must(await this.db.rpc('run_journeys_now', { p_venue: venueId })) as {
+      queued: number;
+      suppressed: number;
     };
   }
 }

@@ -1,5 +1,5 @@
 import { ALLERGEN_LABELS } from '@club/core';
-import { DEMO_DISHES, DEMO_OFFERS, DEMO_RULES, DEMO_VENUE, formatPrice } from '@club/demo-data';
+import { DEMO_DISHES, DEMO_OFFERS, DEMO_VENUE, formatPrice } from '@club/demo-data';
 import {
   BarChart3,
   CalendarClock,
@@ -18,6 +18,7 @@ import {
 import type { StaffVenue } from '@club/backend';
 import { useEffect, useState } from 'react';
 import { backend } from './backend';
+import { Journeys } from './Journeys';
 import { Redeem } from './Redeem';
 import { SignIn } from './SignIn';
 import { Tables } from './Tables';
@@ -41,7 +42,7 @@ const NAV: { id: ScreenId; label: string; icon: LucideIcon; phase?: number }[] =
   { id: 'allergens', label: 'Allergens', icon: Wheat },
   { id: 'offers', label: 'Offers', icon: Gift },
   { id: 'journeys', label: 'Journeys', icon: CalendarClock },
-  { id: 'messages', label: 'Messages', icon: MessageSquareText, phase: 2 },
+  { id: 'messages', label: 'Messages', icon: MessageSquareText },
   { id: 'guests', label: 'Guests', icon: Users, phase: 3 },
   { id: 'tables', label: 'Tables and QR', icon: QrCode },
   { id: 'insights', label: 'Insights', icon: BarChart3, phase: 3 },
@@ -151,7 +152,9 @@ function Console({ venue }: { venue: StaffVenue }) {
         {screen === 'menu' && <MenuScreen />}
         {screen === 'allergens' && <AllergenScreen />}
         {screen === 'offers' && <OffersScreen />}
-        {screen === 'journeys' && <JourneysScreen />}
+        {(screen === 'journeys' || screen === 'messages') && (
+          <Journeys key={screen} venueId={venue.venueId} view={screen} />
+        )}
         {current.phase && <Planned phase={current.phase} label={current.label} />}
       </div>
     </div>
@@ -315,31 +318,6 @@ function OffersScreen() {
         </Card>
       ))}
     </div>
-  );
-}
-
-function JourneysScreen() {
-  return (
-    <Card>
-      <ol className="relative space-y-6 border-l border-ink-700 pl-6">
-        {DEMO_RULES.map((r) => (
-          <li key={r.name}>
-            <span
-              className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-gold-500"
-              aria-hidden
-            />
-            <p className="font-medium">{r.name}</p>
-            <p className="text-sm text-ink-300">
-              {r.when} · {r.channel} · priority {r.priority}
-            </p>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-6 text-xs text-ink-500">
-        Guard rails on every send: opted-in channel only, quiet hours 21:00 to 09:00, at most 2
-        marketing messages a week.
-      </p>
-    </Card>
   );
 }
 

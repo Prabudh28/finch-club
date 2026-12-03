@@ -96,3 +96,9 @@ insert into public.journey_rules (venue_id, name, trigger, timing, action, chann
   ('00000000-0000-4000-8000-000000000001', 'Reminder, last day', 'reward.unredeemed', '{"days_before_expiry": 1}', '{"send": "reminder_last_day"}', 'email', 30),
   ('00000000-0000-4000-8000-000000000001', 'Birthday treat', 'guest.birthday_upcoming', '{"days_before": 7}', '{"issue_offer": "birthday", "send": "birthday"}', 'sms', 15),
   ('00000000-0000-4000-8000-000000000001', 'Win-back', 'guest.lapsed', '{"days_since_visit": 45, "send_window": {"weekdays": [2,3,4], "time": "15:00"}}', '{"issue_offer": "winback", "send": "winback"}', 'sms', 40);
+
+-- Defaults added in Phase 3a (review prompt, email versions of each message) and the guest app address for links.
+select internal.install_default_journeys('00000000-0000-4000-8000-000000000001');
+update public.venues
+   set settings = settings || '{"guest_url": "https://prabudh28.github.io/finch-club/guest/"}'
+ where id = '00000000-0000-4000-8000-000000000001';

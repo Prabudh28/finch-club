@@ -77,4 +77,29 @@ describe('DemoBackend', () => {
     now = new Date(start.getTime() + 15 * 864e5);
     expect((await b.checkReward(DEMO_VENUE_ID, j.code)).reason).toBe('expired');
   });
+
+  it('plays journeys through the guard rails, once per event', async () => {
+    const b = make();
+    expect(await b.runJourneysNow()).toEqual({ queued: 3, suppressed: 2 });
+    const o = await b.getJourneys();
+    expect(o.sendingEnabled).toBe(false);
+    const mary = o.messages.find((m) => m.guest === 'Mary')!;
+    expect(mary).toMatchObject({ status: 'suppressed', reason: 'no_consent', body: '' });
+    expect(o.messages.find((m) => m.guest === 'Cara')).toMatchObject({ reason: 'weekly_cap' });
+    expect(o.messages.find((m) => m.guest === 'Ann')!.body).toMatch(
+      /^Happy almost-birthday, Ann\./,
+    );
+    expect(await b.runJourneysNow()).toEqual({ queued: 0, suppressed: 0 });
+  });
+
+  it('holds messages during quiet hours and skips journeys that are off', async () => {
+    const b = make(new Date('2026-12-03T22:30:00Z'));
+    await b.setJourneyActive('j-birthday', false);
+    expect(await b.runJourneysNow()).toEqual({ queued: 2, suppressed: 1 });
+    const o = await b.getJourneys();
+    expect(o.rules.find((r) => r.id === 'j-birthday')!.active).toBe(false);
+    expect(o.messages.find((m) => m.guest === 'Eve')!.scheduledFor).toBe(
+      '2026-12-04T09:00:00.000Z',
+    );
+  });
 });

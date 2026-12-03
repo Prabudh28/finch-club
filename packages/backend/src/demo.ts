@@ -1,9 +1,18 @@
-import { generateCode, normaliseCode, rewardProblem } from '@club/core';
-import { DEMO_DISHES, DEMO_OFFERS, DEMO_TABLES, DEMO_VENUE } from '@club/demo-data';
+import { decideSend, generateCode, normaliseCode, renderTemplate, rewardProblem } from '@club/core';
+import {
+  DEMO_DISHES,
+  DEMO_JOURNEYS,
+  DEMO_OFFERS,
+  DEMO_TABLES,
+  DEMO_TEMPLATES,
+  DEMO_VENUE,
+} from '@club/demo-data';
 import type {
   Backend,
   Contact,
   JoinInput,
+  JourneyOverview,
+  OutboxMessage,
   JoinResult,
   Membership,
   RedeemResult,
@@ -35,6 +44,8 @@ interface DemoState {
     rewards: StoredReward[];
   };
   scans: number;
+  journeysOff?: string[];
+  outbox?: (OutboxMessage & { ruleId: string; dedupeKey: string })[];
 }
 
 export interface KeyValueStore {
@@ -293,5 +304,125 @@ export class DemoBackend implements Backend {
     s.guest!.points += 10;
     this.save(s);
     return { ok: true, reason: null, offer: offer.name, pointsAdded: 10, ageCheckRequired: false };
+  }
+
+  // Journeys: the demo plays a fixed set of guest events through the same guard rails as the database.
+  async getJourneys(): Promise<JourneyOverview> {
+    await this.tick();
+    const s = this.load();
+    const weekAgo = this.now().getTime() - 7 * 86_400_000;
+    const recent = (s.outbox ?? []).filter((m) => Date.parse(m.createdAt) > weekAgo);
+    return {
+      sendingEnabled: false,
+      rules: DEMO_JOURNEYS.map((j) => ({
+        id: j.id,
+        name: j.name,
+        trigger: j.trigger,
+        timing: j.timing as Record<string, unknown>,
+        channel: j.channel,
+        priority: j.priority,
+        active: !(s.journeysOff ?? []).includes(j.id),
+        queued7d: recent.filter((m) => m.ruleId === j.id && m.status !== 'suppressed').length,
+        suppressed7d: recent.filter((m) => m.ruleId === j.id && m.status === 'suppressed').length,
+      })),
+      messages: [...(s.outbox ?? [])]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map((m) => ({
+          id: m.id,
+          guest: m.guest,
+          rule: m.rule,
+          channel: m.channel,
+          status: m.status,
+          reason: m.reason,
+          body: m.body,
+          scheduledFor: m.scheduledFor,
+          createdAt: m.createdAt,
+        })),
+    };
+  }
+
+  async setJourneyActive(ruleId: string, active: boolean) {
+    const s = this.load();
+    const off = new Set(s.journeysOff ?? []);
+    if (active) off.delete(ruleId);
+    else off.add(ruleId);
+    s.journeysOff = [...off];
+    this.save(s);
+  }
+
+  async runJourneysNow() {
+    await this.tick();
+    const s = this.load();
+    const now = this.now();
+    const day = (d: Date, opts: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat('en-GB', { timeZone: DEMO_VENUE.timezone, ...opts }).format(d);
+    const expiry = new Date(now.getTime() + 14 * 86_400_000);
+    const url = 'https://prabudh28.github.io/finch-club/guest/';
+    const values = (firstName: string) => ({
+      first_name: firstName,
+      reward_link: `${url}?r=1`,
+      unsubscribe_link: `${url}?manage=1`,
+      review_link: 'https://example.com/review',
+      active_from: day(now, { weekday: 'short', day: 'numeric', month: 'short' }),
+      expiry_date: day(expiry, { weekday: 'short', day: 'numeric', month: 'short' }),
+      expiry_day: day(expiry, { weekday: 'long' }),
+    });
+    // Fictional guests, each showing one outcome. The demo member (if any) gets the welcome message.
+    const events = [
+      ...(s.guest
+        ? [
+            {
+              key: 'joined:you',
+              guest: s.guest.firstName,
+              rule: 'j-welcome',
+              consent: s.guest.consents.some((c) => c.granted),
+              sentThisWeek: 0,
+            },
+          ]
+        : []),
+      { key: 'birthday:ann', guest: 'Ann', rule: 'j-birthday', consent: true, sentThisWeek: 0 },
+      { key: 'birthday:mary', guest: 'Mary', rule: 'j-birthday', consent: false, sentThisWeek: 0 },
+      { key: 'reward:cara', guest: 'Cara', rule: 'j-remind-5', consent: true, sentThisWeek: 2 },
+      { key: 'review:eve', guest: 'Eve', rule: 'j-review', consent: true, sentThisWeek: 0 },
+      { key: 'lapsed:fay', guest: 'Fay', rule: 'j-winback', consent: true, sentThisWeek: 1 },
+    ];
+    const outbox = s.outbox ?? [];
+    const off = new Set(s.journeysOff ?? []);
+    let queued = 0,
+      suppressed = 0;
+    for (const e of events) {
+      if (off.has(e.rule) || outbox.some((m) => m.dedupeKey === e.key)) continue;
+      const rule = DEMO_JOURNEYS.find((j) => j.id === e.rule)!;
+      const decision = decideSend(
+        { now, channel: 'sms', hasConsent: e.consent, marketingSentLast7Days: e.sentThisWeek },
+        {
+          timezone: DEMO_VENUE.timezone,
+          quietHours: { start: '21:00', end: '09:00' },
+          weeklyMessageCap: 2,
+        },
+      );
+      const blocked = !decision.ok && decision.reason !== 'quiet_hours' ? decision.reason : null;
+      outbox.push({
+        id: crypto.randomUUID(),
+        ruleId: rule.id,
+        dedupeKey: e.key,
+        guest: e.guest,
+        rule: rule.name,
+        channel: 'sms',
+        status: blocked ? 'suppressed' : 'queued',
+        reason: blocked,
+        body: blocked ? '' : renderTemplate(DEMO_TEMPLATES[rule.template]!, values(e.guest)),
+        scheduledFor: (!decision.ok && decision.reason === 'quiet_hours'
+          ? decision.retryAt
+          : now
+        ).toISOString(),
+        createdAt: now.toISOString(),
+      });
+      if (blocked) suppressed++;
+      else queued++;
+    }
+    s.outbox = outbox;
+    this.save(s);
+    return { queued, suppressed };
   }
 }

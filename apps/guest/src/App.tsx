@@ -16,7 +16,10 @@ import { MyRewards } from './MyRewards';
 import { matchesWords, parseQuery } from './search';
 import { Sheet } from './Sheet';
 
-const qrSlug = new URLSearchParams(location.search).get('t');
+const params = new URLSearchParams(location.search);
+const qrSlug = params.get('t');
+// Links in messages: ?r=1 opens the guest's rewards, ?manage=1 their message preferences (same sheet).
+const openRewardsOnLoad = params.has('r') || params.has('manage');
 
 export function App() {
   const [menu, setMenu] = useState<string>('Main');
@@ -27,7 +30,7 @@ export function App() {
   const [bannerOpen, setBannerOpen] = useState(true);
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinStart, setJoinStart] = useState<'contact' | 'details'>('contact');
-  const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [rewardsOpen, setRewardsOpen] = useState(openRewardsOnLoad);
   const [menuItems, setMenuItems] = useState<MenuDish[]>([]);
   const [loadError, setLoadError] = useState('');
   const [table, setTable] = useState<string | null>(null);
