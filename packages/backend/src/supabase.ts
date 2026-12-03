@@ -111,7 +111,9 @@ export class SupabaseBackend implements Backend {
   async sendCode(contact: Contact) {
     const { error } = await this.db.auth.signInWithOtp({
       ...contact,
-      options: { shouldCreateUser: true },
+      // The free Supabase email sends a sign-in link (a 6-digit code needs custom SMTP), so the link
+      // must bring the guest back to this exact page, table slug included.
+      options: { shouldCreateUser: true, emailRedirectTo: globalThis.location?.href.split('#')[0] },
     });
     if (error) throw new Error(error.message);
   }
@@ -126,6 +128,13 @@ export class SupabaseBackend implements Backend {
 
   async isSignedIn() {
     return !!(await this.db.auth.getSession()).data.session;
+  }
+
+  onSignedIn(cb: () => void) {
+    const { data } = this.db.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') cb();
+    });
+    return () => data.subscription.unsubscribe();
   }
 
   async signOut() {

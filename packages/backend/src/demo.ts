@@ -123,6 +123,9 @@ export class DemoBackend implements Backend {
   async isSignedIn() {
     return !!this.load().signedIn;
   }
+  onSignedIn() {
+    return () => undefined;
+  }
   async signOut() {
     const s = this.load();
     s.signedIn = null;
