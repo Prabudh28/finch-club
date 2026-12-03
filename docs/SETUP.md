@@ -15,7 +15,6 @@ Settings > Secrets and variables > Actions.
 | Secret   | `SUPABASE_DB_URL`   | Supabase > Connect > Session pooler connection string, with your password filled in | Yes, never share                 |
 | Variable | `SUPABASE_URL`      | Optional: already defaulted in `deploy-site.yml`                                    | No, public                       |
 | Variable | `SUPABASE_ANON_KEY` | Optional: the publishable key is already defaulted in `deploy-site.yml`             | No, public (safe because of RLS) |
-| Variable | `PAGES_ENABLED`     | Set to `true` once GitHub Pages is on                                               | No                               |
 
 ## 3. Create the database
 
@@ -35,6 +34,7 @@ Supabase SQL editor with your email filled in.
 
 ## 6. Publish the site
 
-GitHub Pages on a free plan needs a public repository. Settings > Pages > Source: GitHub Actions, then set
-`PAGES_ENABLED=true`. The guest app is at `/guest/`, the console at `/admin/`. Print QR cards from
+GitHub Pages on a free plan needs a public repository. Settings > Pages > Source: GitHub Actions, then run
+Actions > Deploy site once (every push to main redeploys after that). The site is at
+https://prabudh28.github.io/finch-club/. The guest app is at `/guest/`, the console at `/admin/`. Print QR cards from
 Tables and QR in the console.
