@@ -1,8 +1,9 @@
 name: Deploy site
 
 # Publishes both apps to GitHub Pages: /guest/ and /admin/.
-# Runs in offline demo mode unless the repository variables SUPABASE_URL and SUPABASE_ANON_KEY are set
-# (both are public values; never put the service role key here).
+# Connects to the live Supabase project below. Repository variables SUPABASE_URL and SUPABASE_ANON_KEY
+# override these defaults. Both are public by design (row level security protects the data);
+# never put the service role / secret key or the database password here.
 # Pages must be enabled (Settings > Pages > Source: GitHub Actions). On a free GitHub plan the repo must be public.
 
 on:
@@ -24,8 +25,8 @@ jobs:
     if: vars.PAGES_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
-      VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://oisovkhbmndjzpkwihkj.supabase.co' }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || 'sb_publishable_wyc-MGbvGJsbALDoCkoyiQ_rJ-CLbCe' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
