@@ -32,7 +32,7 @@ jobs:
           version: latest
       - name: Apply migrations
         if: env.SUPABASE_DB_URL != ''
-        run: supabase db push --db-url "$SUPABASE_DB_URL" --include-all
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --include-all --yes
       - name: Load demo pub
         if: env.SUPABASE_DB_URL != '' && inputs.seed
         run: |
