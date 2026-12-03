@@ -107,6 +107,8 @@ pnpm build:site && pnpm e2e   # builds /guest and /admin and runs the browser jo
 - Staff can check a code with no side effects before redeeming; guests cannot use the staff check.
 - A guest can delete their membership: consent and rewards go, visits stay as anonymous counts.
 - In a real browser, a guest joins at table 12 and a server redeems the welcome starter exactly once (Playwright).
+- Journeys handle each event once, hold back messages without consent or over the weekly cap, queue messages for the end
+  of quiet hours, and send only the highest-priority message when two rules fire for one guest.
 
 ## Roadmap
 
@@ -115,7 +117,8 @@ pnpm build:site && pnpm e2e   # builds /guest and /admin and runs the browser jo
 | 0. Foundations              | Monorepo, schema, RLS, seed, CI, design system, app shells                                                                                                                                                          | Done    |
 | 1. Guest MVP                | Join with one-time code and separate consents, reward pass with QR, My rewards, staff check-then-redeem with camera scan, printable table QR cards, offline demo backend, deploy workflows, browser end-to-end test | Done    |
 | 2. AI concierge and console | Claude-powered menu chat grounded on approved data, evaluation set in CI, full console editing with audit log                                                                                                       | Planned |
-| 3. Journeys and growth      | Scheduler, reminders, birthday, win-back, feedback alerts, referrals, tiers, insights dashboard                                                                                                                     | Planned |
+| 3a. Journeys                | Hourly journey engine in Postgres: welcome, birthday, reward reminders, review prompt, win-back; consent, quiet hours, weekly cap and collision rules in SQL; outbox; console Journeys and Messages screens         | Done    |
+| 3b. Growth                  | Connect an SMS or email sender, feedback alerts, referrals, tiers, insights dashboard                                                                                                                               | Planned |
 | 4. Polish and proof         | Accessibility audit, load test, end-to-end tests, demo video, case study                                                                                                                                            | Planned |
 
 ## Disclaimer

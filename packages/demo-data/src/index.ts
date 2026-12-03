@@ -110,28 +110,79 @@ export const DEMO_OFFERS = [
   },
 ];
 
-export const DEMO_RULES = [
-  { name: 'Welcome reward', when: 'On joining', channel: 'SMS', priority: 10 },
-  { name: 'Birthday treat', when: '7 days before birthday', channel: 'SMS', priority: 15 },
+/** Mirrors the journey rules in supabase/seed.sql plus the Phase 3a defaults (internal.install_default_journeys). */
+export const DEMO_JOURNEYS = [
   {
+    id: 'j-welcome',
+    name: 'Welcome reward',
+    trigger: 'guest.joined',
+    timing: { delay_hours: 0 },
+    channel: 'sms',
+    priority: 10,
+    template: 'welcome',
+  },
+  {
+    id: 'j-birthday',
+    name: 'Birthday treat',
+    trigger: 'guest.birthday_upcoming',
+    timing: { days_before: 7 },
+    channel: 'sms',
+    priority: 15,
+    template: 'birthday',
+  },
+  {
+    id: 'j-remind-5',
     name: 'Reminder, 5 days left',
-    when: '5 days before reward expires',
-    channel: 'SMS',
+    trigger: 'reward.unredeemed',
+    timing: { days_before_expiry: 5 },
+    channel: 'sms',
     priority: 20,
+    template: 'reminder_5_days',
   },
   {
+    id: 'j-remind-1',
     name: 'Reminder, last day',
-    when: '1 day before reward expires',
-    channel: 'Email',
+    trigger: 'reward.unredeemed',
+    timing: { days_before_expiry: 1 },
+    channel: 'email',
     priority: 30,
+    template: 'reminder_last_day',
   },
   {
+    id: 'j-winback',
     name: 'Win-back',
-    when: '45 days since last visit, Tue to Thu 15:00',
-    channel: 'SMS',
+    trigger: 'guest.lapsed',
+    timing: { days_since_visit: 45, send_window: { weekdays: [2, 3, 4], time: '15:00' } },
+    channel: 'sms',
     priority: 40,
+    template: 'winback',
   },
-];
+  {
+    id: 'j-review',
+    name: 'Review prompt',
+    trigger: 'visit.review_prompt',
+    timing: { hours_after: 2, min_days_between: 90 },
+    channel: 'sms',
+    priority: 50,
+    template: 'review_prompt',
+  },
+] as const;
+
+/** SMS versions of the seeded templates, for the offline demo's outbox. */
+export const DEMO_TEMPLATES: Record<string, string> = {
+  welcome:
+    'Thanks for joining the Finch Club, {first_name}. Your free starter is ready from {active_from} until {expiry_date}: {reward_link} Reply STOP to opt out',
+  birthday:
+    "Happy almost-birthday, {first_name}. There's a dessert on us any time in the next 14 days: {reward_link} Reply STOP to opt out",
+  reminder_5_days:
+    '{first_name}, your free starter at The Gilded Finch runs out on {expiry_day}. Fancy a Sunday roast this weekend? {reward_link} Reply STOP to opt out',
+  reminder_last_day:
+    'Hi {first_name}, your free starter ends tomorrow. Show {reward_link} at the bar. Unsubscribe: {unsubscribe_link}',
+  winback:
+    "It's been a while, {first_name}. 2 for 1 mains Mon to Thu for the next 3 weeks: {reward_link} Reply STOP to opt out",
+  review_prompt:
+    'Thanks for coming in today, {first_name}. If you enjoyed it, a quick review helps us a lot: {review_link} Reply STOP to opt out',
+};
 
 export const DEMO_TABLES = Array.from({ length: 24 }, (_, i) => ({
   label: `T${i + 1}`,

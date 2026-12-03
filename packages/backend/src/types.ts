@@ -63,6 +63,39 @@ export interface DiningTable {
   qrSlug: string;
 }
 
+export interface JourneyRule {
+  id: string;
+  name: string;
+  trigger: string;
+  timing: Record<string, unknown>;
+  channel: 'sms' | 'email' | null;
+  priority: number;
+  active: boolean;
+  queued7d: number;
+  suppressed7d: number;
+}
+
+export type MessageStatus = 'queued' | 'sent' | 'delivered' | 'failed' | 'suppressed';
+
+export interface OutboxMessage {
+  id: string;
+  guest: string;
+  rule: string | null;
+  channel: 'sms' | 'email';
+  status: MessageStatus;
+  reason: string | null;
+  body: string;
+  scheduledFor: string;
+  createdAt: string;
+}
+
+export interface JourneyOverview {
+  /** False until an SMS or email provider is connected: queued messages wait in the outbox. */
+  sendingEnabled: boolean;
+  rules: JourneyRule[];
+  messages: OutboxMessage[];
+}
+
 /**
  * Everything the apps need from the server. Two implementations share this contract:
  * SupabaseBackend (live) and DemoBackend (offline, in the browser), so the UI never knows which it is using.
@@ -87,4 +120,7 @@ export interface Backend {
   getStaffVenues(): Promise<StaffVenue[]>;
   checkReward(venueId: string, code: string): Promise<RewardCheck>;
   redeemReward(venueId: string, code: string): Promise<RedeemResult>;
+  getJourneys(venueId: string): Promise<JourneyOverview>;
+  setJourneyActive(ruleId: string, active: boolean): Promise<void>;
+  runJourneysNow(venueId: string): Promise<{ queued: number; suppressed: number }>;
 }
