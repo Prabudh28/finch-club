@@ -21,11 +21,13 @@ Settings > Secrets and variables > Actions.
 Actions > Deploy database > Run workflow, tick "Load the demo pub". This applies every migration and the fictional pub.
 Later migrations deploy automatically when merged to main.
 
-## 4. Turn on 6-digit email codes
+## 4. Email sign-in
 
-Supabase > Authentication > Emails > "Magic Link" template: include `{{ .Token }}` so guests receive a code
-rather than only a link. Under URL Configuration, add the site address. Phone codes need an SMS provider
-(Twilio) in Supabase Auth; then set the variable `VITE_PHONE_SIGNIN=true` in the deploy workflow.
+Supabase > Authentication > URL Configuration: set Site URL to `https://prabudh28.github.io/finch-club/` and add
+`https://prabudh28.github.io/finch-club/**` under Redirect URLs. Supabase's built-in email sends a sign-in link,
+which brings the guest back to the same table page. The built-in sender is rate-limited (a few emails an hour), so for
+real use add custom SMTP (for example Resend's free tier); its template can then include `{{ .Token }}` to send a
+6-digit code as well. Phone codes need an SMS provider (Twilio) in Supabase Auth; then set `VITE_PHONE_SIGNIN=true`.
 
 ## 5. Make yourself the manager
 
