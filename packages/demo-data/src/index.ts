@@ -3,6 +3,19 @@ import { DEMO_ITEMS, type DemoItem } from './items';
 
 export { DEMO_ITEMS, type DemoItem };
 
+/**
+ * Optional private pitch data, injected at build time through VITE_PITCH_DATA (JSON).
+ * Never set in CI: real venue data stays out of the public repository and site.
+ */
+interface PitchData {
+  venue: { name: string; tagline: string; disclaimer: string; menus: string[] };
+  dishes: MenuDish[];
+}
+const PITCH: PitchData | null = (() => {
+  const raw = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PITCH_DATA;
+  return raw ? (JSON.parse(raw) as PitchData) : null;
+})();
+
 export const DEMO_VENUE = {
   slug: 'gilded-finch',
   timezone: 'Europe/London',
@@ -10,6 +23,7 @@ export const DEMO_VENUE = {
   tagline: 'Your local, a little bit golden.',
   disclaimer: 'Concept demo with a fictional pub. Menu and allergen data are samples, not real.',
   menus: ['Main', 'Sunday Roast', 'Burgers', 'Pizza', 'Drinks'],
+  ...PITCH?.venue,
 };
 
 export interface MenuDish extends DishAllergenInfo {
@@ -28,29 +42,31 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 
-export const DEMO_DISHES: MenuDish[] = DEMO_ITEMS.map((i) => ({
-  id: slug(i.name),
-  dishName: i.name,
-  menu: i.menu,
-  section: i.section,
-  description: i.description,
-  pricePence: i.pricePence,
-  tags: i.tags,
-  dietary: i.dietary,
-  approvedAt: '2026-12-01T10:00:00Z',
-  rows: ALLERGENS.map((a: Allergen) => ({
-    allergen: a,
-    presence: i.contains.includes(a)
-      ? 'contains'
-      : i.mayContain.includes(a)
-        ? 'may_contain'
-        : 'free',
-    note:
-      a === 'gluten' && !i.contains.includes('gluten')
-        ? 'Prepared in a kitchen that handles gluten'
-        : null,
-  })),
-}));
+export const DEMO_DISHES: MenuDish[] =
+  PITCH?.dishes ??
+  DEMO_ITEMS.map((i) => ({
+    id: slug(i.name),
+    dishName: i.name,
+    menu: i.menu,
+    section: i.section,
+    description: i.description,
+    pricePence: i.pricePence,
+    tags: i.tags,
+    dietary: i.dietary,
+    approvedAt: '2026-12-01T10:00:00Z',
+    rows: ALLERGENS.map((a: Allergen) => ({
+      allergen: a,
+      presence: i.contains.includes(a)
+        ? 'contains'
+        : i.mayContain.includes(a)
+          ? 'may_contain'
+          : 'free',
+      note:
+        a === 'gluten' && !i.contains.includes('gluten')
+          ? 'Prepared in a kitchen that handles gluten'
+          : null,
+    })),
+  }));
 
 export const formatPrice = (p: number) => `£${(p / 100).toFixed(2)}`;
 
