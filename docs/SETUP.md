@@ -13,8 +13,8 @@ Settings > Secrets and variables > Actions.
 | Kind     | Name                | Where to find it                                                                    | Secret?                          |
 | -------- | ------------------- | ----------------------------------------------------------------------------------- | -------------------------------- |
 | Secret   | `SUPABASE_DB_URL`   | Supabase > Connect > Session pooler connection string, with your password filled in | Yes, never share                 |
-| Variable | `SUPABASE_URL`      | Supabase > Project Settings > API > Project URL                                     | No, public                       |
-| Variable | `SUPABASE_ANON_KEY` | Supabase > Project Settings > API > anon public key                                 | No, public (safe because of RLS) |
+| Variable | `SUPABASE_URL`      | Optional: already defaulted in `deploy-site.yml`                                    | No, public                       |
+| Variable | `SUPABASE_ANON_KEY` | Optional: the publishable key is already defaulted in `deploy-site.yml`             | No, public (safe because of RLS) |
 | Variable | `PAGES_ENABLED`     | Set to `true` once GitHub Pages is on                                               | No                               |
 
 ## 3. Create the database
