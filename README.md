@@ -57,12 +57,14 @@ flowchart LR
 
 ```
 apps/guest           Guest menu PWA (QR landing, search, allergen filter, join banner)
-apps/admin           Manager console (menu, allergen matrix, offers, journeys)
+apps/admin           Staff redeem screen and manager console (tables and QR, menu, allergens, offers, journeys)
 packages/core        Pure TypeScript domain logic with unit tests
+packages/backend     One Backend contract, two implementations: Supabase (live) and DemoBackend (offline)
 packages/demo-data   Offline demo data, generated from supabase/seed.sql
 packages/ui          Shared design tokens (Tailwind theme)
 supabase/migrations  Schema, row-level security, functions, analytics views
-supabase/tests       SQL tests for access control, consent and rewards
+supabase/tests       SQL tests for access control, consent, rewards, sign-up and redemption
+e2e                  Playwright browser tests of the whole journey
 docs/adr             Architecture decision records
 ```
 
@@ -79,7 +81,16 @@ pnpm db:test          # migrations + seed + SQL security tests on a throwaway Po
 pnpm lint && pnpm typecheck && pnpm build
 ```
 
-The apps run fully offline on demo data in Phase 0. Supabase is wired in from Phase 1.
+Without Supabase settings the apps run in **offline demo mode**: the same rules run in the browser, the one-time
+code is always `123456`, and the guest app and staff screen share state on one device. Try it: join in the guest
+app, copy the code, then check and redeem it under Redeem in the console.
+
+To go live, follow [docs/SETUP.md](docs/SETUP.md): Supabase project, two public variables, one secret, and the
+deploy workflows apply the migrations and publish the site.
+
+```bash
+pnpm build:site && pnpm e2e   # builds /guest and /admin and runs the browser journey test
+```
 
 ## What the tests prove
 
@@ -90,16 +101,22 @@ The apps run fully offline on demo data in Phase 0. Supabase is wired in from Ph
 - Consent is append-only; staff cannot grant consent for a guest; strangers cannot probe consent.
 - Reward codes are stored hashed, limited per guest, not usable before their start time, after expiry, twice, or at another venue.
 - Message guard rails handle quiet hours across midnight and British Summer Time.
+- Sign-up needs a verified email or phone from the token; contact details cannot be typed in or claimed from another member.
+- Joining twice issues nothing new; the welcome reward never depends on marketing consent.
+- A guest can re-reveal a lost code, which kills the old one; only the owner can do it.
+- Staff can check a code with no side effects before redeeming; guests cannot use the staff check.
+- A guest can delete their membership: consent and rewards go, visits stay as anonymous counts.
+- In a real browser, a guest joins at table 12 and a server redeems the welcome starter exactly once (Playwright).
 
 ## Roadmap
 
-| Phase                       | Scope                                                                                                               | Status  |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------- |
-| 0. Foundations              | Monorepo, schema, RLS, seed, CI, design system, app shells                                                          | Done    |
-| 1. Guest MVP                | Supabase wiring, join with OTP and separate consents, wallet-style reward, staff redeem screen, printable QR sheets | Next    |
-| 2. AI concierge and console | Claude-powered menu chat grounded on approved data, evaluation set in CI, full console editing with audit log       | Planned |
-| 3. Journeys and growth      | Scheduler, reminders, birthday, win-back, feedback alerts, referrals, tiers, insights dashboard                     | Planned |
-| 4. Polish and proof         | Accessibility audit, load test, end-to-end tests, demo video, case study                                            | Planned |
+| Phase                       | Scope                                                                                                                                                                                                               | Status  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 0. Foundations              | Monorepo, schema, RLS, seed, CI, design system, app shells                                                                                                                                                          | Done    |
+| 1. Guest MVP                | Join with one-time code and separate consents, reward pass with QR, My rewards, staff check-then-redeem with camera scan, printable table QR cards, offline demo backend, deploy workflows, browser end-to-end test | Done    |
+| 2. AI concierge and console | Claude-powered menu chat grounded on approved data, evaluation set in CI, full console editing with audit log                                                                                                       | Planned |
+| 3. Journeys and growth      | Scheduler, reminders, birthday, win-back, feedback alerts, referrals, tiers, insights dashboard                                                                                                                     | Planned |
+| 4. Polish and proof         | Accessibility audit, load test, end-to-end tests, demo video, case study                                                                                                                                            | Planned |
 
 ## Disclaimer
 

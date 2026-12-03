@@ -5,6 +5,7 @@ export { DEMO_ITEMS, type DemoItem };
 
 export const DEMO_VENUE = {
   slug: 'gilded-finch',
+  timezone: 'Europe/London',
   name: 'The Gilded Finch',
   tagline: 'Your local, a little bit golden.',
   disclaimer: 'Concept demo with a fictional pub. Menu and allergen data are samples, not real.',
@@ -62,6 +63,7 @@ export const DEMO_OFFERS = [
     validDays: 14,
     startsAfterHours: 12,
     days: 'Every day',
+    validWeekdays: [1, 2, 3, 4, 5, 6, 7],
   },
   {
     key: 'birthday',
@@ -70,6 +72,7 @@ export const DEMO_OFFERS = [
     validDays: 14,
     startsAfterHours: 0,
     days: 'Every day',
+    validWeekdays: [1, 2, 3, 4, 5, 6, 7],
   },
   {
     key: 'referral',
@@ -78,6 +81,7 @@ export const DEMO_OFFERS = [
     validDays: 30,
     startsAfterHours: 0,
     days: 'Mon to Thu',
+    validWeekdays: [1, 2, 3, 4],
   },
   {
     key: 'winback',
@@ -86,6 +90,7 @@ export const DEMO_OFFERS = [
     validDays: 21,
     startsAfterHours: 0,
     days: 'Mon to Thu',
+    validWeekdays: [1, 2, 3, 4],
   },
 ];
 
@@ -111,3 +116,9 @@ export const DEMO_RULES = [
     priority: 40,
   },
 ];
+
+export const DEMO_TABLES = Array.from({ length: 24 }, (_, i) => ({
+  label: `T${i + 1}`,
+  area: i < 8 ? 'bar' : i < 18 ? 'dining room' : 'garden',
+  qrSlug: `gf-t${i + 1}`,
+}));

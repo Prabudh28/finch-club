@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@club/backend": "workspace:*",
     "@club/core": "workspace:*",
     "@club/demo-data": "workspace:*",
     "@club/ui": "workspace:*",

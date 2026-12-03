@@ -8,15 +8,22 @@ import {
   LayoutDashboard,
   MessageSquareText,
   QrCode,
+  ScanLine,
   Settings,
   ShieldCheck,
   Users,
   Wheat,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import type { StaffVenue } from '@club/backend';
+import { useEffect, useState } from 'react';
+import { backend } from './backend';
+import { Redeem } from './Redeem';
+import { SignIn } from './SignIn';
+import { Tables } from './Tables';
 
 type ScreenId =
+  | 'redeem'
   | 'today'
   | 'menu'
   | 'allergens'
@@ -28,6 +35,7 @@ type ScreenId =
   | 'insights'
   | 'settings';
 const NAV: { id: ScreenId; label: string; icon: LucideIcon; phase?: number }[] = [
+  { id: 'redeem', label: 'Redeem', icon: ScanLine },
   { id: 'today', label: 'Today', icon: LayoutDashboard },
   { id: 'menu', label: 'Menu', icon: ChefHat },
   { id: 'allergens', label: 'Allergens', icon: Wheat },
@@ -35,23 +43,65 @@ const NAV: { id: ScreenId; label: string; icon: LucideIcon; phase?: number }[] =
   { id: 'journeys', label: 'Journeys', icon: CalendarClock },
   { id: 'messages', label: 'Messages', icon: MessageSquareText, phase: 2 },
   { id: 'guests', label: 'Guests', icon: Users, phase: 3 },
-  { id: 'tables', label: 'Tables and QR', icon: QrCode, phase: 1 },
+  { id: 'tables', label: 'Tables and QR', icon: QrCode },
   { id: 'insights', label: 'Insights', icon: BarChart3, phase: 3 },
   { id: 'settings', label: 'Settings', icon: Settings, phase: 2 },
 ];
 
+/** Staff gate: live mode needs a signed-in user who is active staff at a venue. Demo mode signs in as a demo manager. */
 export function App() {
-  const [screen, setScreen] = useState<ScreenId>('today');
-  const current = NAV.find((n) => n.id === screen)!;
+  const [venue, setVenue] = useState<StaffVenue | null | undefined>(undefined);
+  const load = () =>
+    backend
+      .isSignedIn()
+      .then((ok) => (ok || backend.mode === 'demo' ? backend.getStaffVenues() : []))
+      .then((v) => setVenue(v[0] ?? null))
+      .catch(() => setVenue(null));
+  useEffect(() => {
+    load();
+  }, []);
+  if (venue === undefined) return <p className="p-10 text-ink-300">Loading…</p>;
+  if (venue === null) {
+    return backend.mode === 'live' ? <SignInOrNoAccess onSignedIn={load} /> : null;
+  }
+  return <Console venue={venue} />;
+}
+
+function SignInOrNoAccess({ onSignedIn }: { onSignedIn: () => void }) {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    backend.isSignedIn().then(setSignedIn);
+  }, []);
+  if (!signedIn) return <SignIn onSignedIn={onSignedIn} />;
+  return (
+    <div className="p-10 text-ink-300">
+      <p>This account is not staff at any venue. Ask your manager to add you.</p>
+      <button
+        className="mt-4 underline"
+        onClick={() => backend.signOut().then(() => setSignedIn(false))}
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}
+
+const SERVER_SCREENS: ScreenId[] = ['redeem', 'tables'];
+
+function Console({ venue }: { venue: StaffVenue }) {
+  const isManager = venue.role === 'manager' || venue.role === 'owner';
+  const nav = isManager ? NAV : NAV.filter((n) => SERVER_SCREENS.includes(n.id));
+  const [screen, setScreen] = useState<ScreenId>('redeem');
+  const current = nav.find((n) => n.id === screen) ?? nav[0]!;
   return (
     <div className="flex min-h-dvh">
       <aside className="glass sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-y-0 border-l-0 p-4 md:flex">
         <div className="mb-6 px-2">
           <p className="text-xs uppercase tracking-[0.25em] text-gold-400">Finch Club</p>
-          <p className="font-semibold">{DEMO_VENUE.name}</p>
+          <p className="font-semibold">{venue.venueName}</p>
         </div>
         <nav aria-label="Console" className="flex flex-col gap-1">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <button
               key={n.id}
               onClick={() => setScreen(n.id)}
@@ -64,9 +114,21 @@ export function App() {
             </button>
           ))}
         </nav>
-        <p className="mt-auto px-2 text-[11px] leading-relaxed text-ink-500">
-          {DEMO_VENUE.disclaimer}
-        </p>
+        <div className="mt-auto space-y-2 px-2 text-[11px] leading-relaxed text-ink-500">
+          <p>
+            Signed in as {venue.role}
+            {backend.mode === 'demo' ? ' (demo mode)' : ''}
+          </p>
+          {backend.mode === 'live' && (
+            <button
+              className="underline"
+              onClick={() => backend.signOut().then(() => location.reload())}
+            >
+              Sign out
+            </button>
+          )}
+          <p>{DEMO_VENUE.disclaimer}</p>
+        </div>
       </aside>
 
       <div className="flex-1 p-6 md:p-10">
@@ -76,13 +138,15 @@ export function App() {
           onChange={(e) => setScreen(e.target.value as ScreenId)}
           aria-label="Screen"
         >
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <option key={n.id} value={n.id}>
               {n.label}
             </option>
           ))}
         </select>
         <h1 className="mb-6 text-2xl font-semibold tracking-tight">{current.label}</h1>
+        {screen === 'redeem' && <Redeem venueId={venue.venueId} />}
+        {screen === 'tables' && <Tables />}
         {screen === 'today' && <Today />}
         {screen === 'menu' && <MenuScreen />}
         {screen === 'allergens' && <AllergenScreen />}

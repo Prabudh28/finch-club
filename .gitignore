@@ -7,3 +7,6 @@ coverage
 *.log
 .DS_Store
 .tmp
+site
+test-results
+playwright-report

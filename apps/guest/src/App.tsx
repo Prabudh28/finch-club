@@ -6,13 +6,17 @@ import {
   SERVER_REMINDER,
   type Allergen,
 } from '@club/core';
-import { DEMO_DISHES, DEMO_VENUE, formatPrice, type MenuDish } from '@club/demo-data';
-import { Gift, Info, Search, Sparkles, X } from 'lucide-react';
+import { DEMO_VENUE, formatPrice, type MenuDish } from '@club/demo-data';
+import { Gift, Info, Search, Sparkles, Ticket, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { backend } from './backend';
+import { JoinFlow } from './JoinFlow';
+import { MyRewards } from './MyRewards';
 import { matchesWords, parseQuery } from './search';
+import { Sheet } from './Sheet';
 
-const table = new URLSearchParams(location.search).get('t');
+const qrSlug = new URLSearchParams(location.search).get('t');
 
 export function App() {
   const [menu, setMenu] = useState<string>('Main');
@@ -22,6 +26,34 @@ export function App() {
   const [open, setOpen] = useState<MenuDish | null>(null);
   const [bannerOpen, setBannerOpen] = useState(true);
   const [joinOpen, setJoinOpen] = useState(false);
+  const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [menuItems, setMenuItems] = useState<MenuDish[]>([]);
+  const [loadError, setLoadError] = useState('');
+  const [table, setTable] = useState<string | null>(null);
+  const [isMember, setIsMember] = useState(false);
+
+  useEffect(() => {
+    backend
+      .getMenu()
+      .then(setMenuItems)
+      .catch(() => setLoadError('The menu could not load. Please ask your server for a menu.'));
+    backend
+      .getMembership()
+      .then((m) => setIsMember(!!m))
+      .catch(() => undefined);
+    if (qrSlug) {
+      backend.logScan(qrSlug).catch(() => undefined);
+      backend
+        .getTables()
+        .then((ts) => setTable(ts.find((t) => t.qrSlug === qrSlug)?.label ?? null))
+        .catch(() => undefined);
+    }
+  }, []);
+  const refreshMember = () =>
+    backend
+      .getMembership()
+      .then((m) => setIsMember(!!m))
+      .catch(() => setIsMember(false));
 
   const parsed = useMemo(() => parseQuery(query), [query]);
   const activeAvoid = useMemo(
@@ -31,11 +63,11 @@ export function App() {
 
   const dishes = useMemo(() => {
     const searching = query.trim().length > 0;
-    let list = DEMO_DISHES.filter((d) => (searching ? true : d.menu === menu));
+    let list = menuItems.filter((d) => (searching ? true : d.menu === menu));
     list = list.filter((d) => matchesWords(d, parsed.words));
     list = list.filter((d) => parsed.dietary.every((x) => d.dietary.includes(x)));
     return excludeByAllergens(list, activeAvoid);
-  }, [menu, query, parsed, activeAvoid]);
+  }, [menuItems, menu, query, parsed, activeAvoid]);
 
   const sections = useMemo(() => {
     const m = new Map<string, MenuDish[]>();
@@ -48,15 +80,23 @@ export function App() {
       <header className="mb-5 flex items-start justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.25em] text-gold-400">
-            {table ? `Table ${table}` : 'Welcome'}
+            {table ? `Table ${table.replace(/^T/, '')}` : 'Welcome'}
           </p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">{DEMO_VENUE.name}</h1>
           <p className="text-sm text-ink-300">{DEMO_VENUE.tagline}</p>
         </div>
+        {isMember && (
+          <button
+            onClick={() => setRewardsOpen(true)}
+            className="glass flex items-center gap-2 rounded-full px-4 py-2 text-sm text-gold-300"
+          >
+            <Ticket className="size-4" aria-hidden /> My rewards
+          </button>
+        )}
       </header>
 
       <AnimatePresence>
-        {bannerOpen && (
+        {bannerOpen && !isMember && (
           <motion.aside
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -150,7 +190,12 @@ export function App() {
       )}
 
       <main className="mt-6 space-y-8">
-        {sections.length === 0 && (
+        {loadError && (
+          <p role="alert" className="text-center text-bad">
+            {loadError}
+          </p>
+        )}
+        {!loadError && sections.length === 0 && (
           <p className="text-center text-ink-300">
             Nothing matches that. Try another search or ask your server.
           </p>
@@ -214,18 +259,27 @@ export function App() {
         <p className="flex items-center justify-center gap-1">
           <Info className="size-3" aria-hidden /> {SERVER_REMINDER}
         </p>
-        <p>{DEMO_VENUE.disclaimer}</p>
+        <p>
+          {DEMO_VENUE.disclaimer}
+          {backend.mode === 'demo' ? ' Running in offline demo mode.' : ''}
+        </p>
       </footer>
 
       <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.dishName ?? ''}>
         {open && <DishDetail dish={open} />}
       </Sheet>
       <Sheet open={joinOpen} onClose={() => setJoinOpen(false)} title="Join the Finch Club">
-        <p className="text-sm text-ink-300">
-          Sign-up arrives in Phase 1: first name, a phone or email confirmed with a one-time code,
-          and two separate, unticked boxes for text and email offers. The free starter never depends
-          on agreeing to marketing.
-        </p>
+        {joinOpen && <JoinFlow onJoined={refreshMember} />}
+      </Sheet>
+      <Sheet open={rewardsOpen} onClose={() => setRewardsOpen(false)} title="My rewards">
+        {rewardsOpen && (
+          <MyRewards
+            onLeft={() => {
+              setRewardsOpen(false);
+              refreshMember();
+            }}
+          />
+        )}
       </Sheet>
     </div>
   );
@@ -254,54 +308,5 @@ function DishDetail({ dish }: { dish: MenuDish }) {
         Sample allergen data for a fictional pub. {SERVER_REMINDER}
       </p>
     </div>
-  );
-}
-
-function Sheet({
-  open,
-  onClose,
-  title,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center"
-          onClick={onClose}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            onClick={(e) => e.stopPropagation()}
-            className="glass w-full max-w-xl rounded-t-3xl p-6 sm:rounded-3xl"
-            initial={{ y: 40 }}
-            animate={{ y: 0 }}
-            exit={{ y: 40 }}
-          >
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <h2 className="text-xl font-semibold">{title}</h2>
-              <button
-                onClick={onClose}
-                aria-label="Close"
-                className="text-ink-300 hover:text-ink-100"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-            {children}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }
