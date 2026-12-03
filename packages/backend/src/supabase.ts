@@ -25,7 +25,7 @@ function must<T>(r: { data: T; error: { message: string } | null }): T {
 export class SupabaseBackend implements Backend {
   readonly mode = 'live' as const;
   private db: SupabaseClient;
-  private venueId: Promise<string>;
+  private venueIdCache: Promise<string> | null = null;
 
   constructor(
     url: string,
@@ -35,9 +35,19 @@ export class SupabaseBackend implements Backend {
     this.db = createClient(url, anonKey, {
       auth: { persistSession: true, storageKey: `finch-${venueSlug}` },
     });
-    this.venueId = Promise.resolve(
-      this.db.from('venues').select('id').eq('slug', venueSlug).single(),
-    ).then((r) => (must(r) as { id: string }).id);
+  }
+
+  // Looked up once, but a failed lookup is not cached, so the next call retries.
+  private get venueId(): Promise<string> {
+    this.venueIdCache ??= Promise.resolve(
+      this.db.from('venues').select('id').eq('slug', this.venueSlug).single(),
+    )
+      .then((r) => (must(r) as { id: string }).id)
+      .catch((e: unknown) => {
+        this.venueIdCache = null;
+        throw e;
+      });
+    return this.venueIdCache;
   }
 
   async getMenu(): Promise<MenuDish[]> {
